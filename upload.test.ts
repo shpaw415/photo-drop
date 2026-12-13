@@ -157,6 +157,24 @@ describe("photo-drop server", () => {
     expect(readdirSync(dataDir).length).toBe(0)
   })
 
+  test("collapses dot runs so stored files stay deletable from the gallery", async () => {
+    const form = new FormData()
+    form.append("file", new File([PNG], "a..b..png", { type: "image/png" }))
+    const res = await fetch(`${base}/api/upload`, { method: "POST", headers: pageHeaders, body: form })
+    expect(res.status).toBe(200)
+    const data = (await res.json()) as { ok: boolean; name: string }
+    expect(data.name.includes("..")).toBe(false)
+    const get = await fetch(`${base}/api/file?name=${encodeURIComponent(data.name)}`, {
+      headers: ownerHeaders,
+    })
+    expect(get.status).toBe(200)
+    const del = await fetch(`${base}/api/file?name=${encodeURIComponent(data.name)}`, {
+      method: "DELETE",
+      headers: ownerHeaders,
+    })
+    expect(del.status).toBe(200)
+  })
+
   test("rate-limits uploads to 30 per hour", async () => {
     const dir = mkdtempSync(join(tmpdir(), "photo-drop-rate-"))
     const rateChild = spawnInstance(RATE_PORT, dir)

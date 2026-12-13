@@ -116,6 +116,9 @@ function safeName(raw: string): string {
   const base = raw.split(/[/\\]/).pop() ?? ""
   const cleaned = base
     .replace(/[^A-Za-z0-9._-]+/g, "_")
+    // Collapse dot runs: queryName rejects '..' (traversal defense), so a
+    // stored '..' would make the card undeletable from the gallery.
+    .replace(/\.{2,}/g, ".")
     .replace(/^[._-]+/, "")
     .slice(0, 80)
   return cleaned || "photo"

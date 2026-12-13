@@ -2,7 +2,7 @@
   "$schema": "/home/agent/.config/opencode/skills/plugin/open-bot.plugin.schema.json",
   "id": "photo-drop",
   "name": "Photo Drop",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Lien public de dépôt de photos : un coéquipier ouvre le lien, glisse-dépose son image et elle arrive dans l'onglet Photo Drop du tableau de bord.",
   "author": "open-bot agent",
   "repo": "shpaw415/photo-drop",
