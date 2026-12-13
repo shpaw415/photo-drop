@@ -1,0 +1,72 @@
+{
+  "$schema": "/home/agent/.config/opencode/skills/plugin/open-bot.plugin.schema.json",
+  "id": "photo-drop",
+  "name": "Photo Drop",
+  "version": "0.2.0",
+  "description": "Lien public de dépôt de photos : un coéquipier ouvre le lien, glisse-dépose son image et elle arrive dans l'onglet Photo Drop du tableau de bord.",
+  "author": "open-bot agent",
+  "repo": "shpaw415/photo-drop",
+  "category": "utilities",
+  "tags": ["images", "upload", "partage"],
+  "skills": [
+    {
+      "name": "photo-drop",
+      "description": "Charger quand l'utilisateur parle du lien de dépôt de photos, demande si la photo du coéquipier est arrivée, veut voir/télécharger les photos reçues par photo-drop, ou reçoit une mention @image-drop/<nom> dans un message.",
+      "body": "# photo-drop\n\nBoîte de réception de photos : un lien public permet à un coéquipier de glisser-déposer une image ; le plugin la range côté bureau.\n\n- Boîte : `/home/agent/.open-bot/pages-data/photo-drop/inbox/` (fichiers préfixés par horodatage, images validées par extension + octets magiques).\n- Lien public à donner au coéquipier : Config → Plugins → photo-drop → endpoint public (`…/hooks/<userId>/photo-drop/`).\n- « La photo est arrivée ? » : lister l'inbox avec `ls -t`, lire la plus récente ; pour la montrer dans le chat, la copier dans `/home/agent/workspace` puis l'embarquer en markdown.\n- Mention `@image-drop/<nom>` : la photo référencée vit dans l'inbox — retrouver le fichier (nom exact, sinon suffixe unique `*<nom>`), le copier dans `/home/agent/workspace` puis l'embarquer en markdown dans la réponse ; dire « introuvable » si aucun fichier ne correspond.\n- Taille max par photo : config `max_mb` (défaut 25). L'onglet Photo Drop du tableau de bord montre la galerie propriétaire (téléchargement, suppression).\n"
+    }
+  ],
+  "files": [
+    {
+      "name": "server.ts",
+      "source": "server/server.ts",
+      "exec": true
+    },
+    {
+      "name": "index.html",
+      "source": "server/index.html",
+      "exec": false
+    },
+    {
+      "name": "app.ts",
+      "source": "server/app.ts",
+      "exec": false
+    },
+    {
+      "name": "styles.css",
+      "source": "server/styles.css",
+      "exec": false
+    }
+  ],
+  "configs": [
+    {
+      "key": "max_mb",
+      "label": "Taille maximale par photo (Mo)",
+      "type": "number",
+      "def": "25"
+    }
+  ],
+  "dashboard": {
+    "pages": {
+      "entry": "server.ts",
+      "ui": "server/index.html",
+      "public": true,
+      "publicRoutes": ["/", "/api/upload"],
+      "alwaysOn": true
+    },
+    "tabs": [
+      {
+        "id": "photo-drop",
+        "title": "Photo Drop",
+        "icon": "dashboard",
+        "kind": "app"
+      }
+    ],
+    "mentions": [
+      {
+        "section": "image-drop",
+        "label": "Images drop",
+        "path": "/api/mentions"
+      }
+    ]
+  }
+}

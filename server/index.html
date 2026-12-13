@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo Drop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Photo Drop</h1>
+      <div id="dropzone" role="button" tabindex="0" aria-label="Déposer une photo">
+        <svg viewBox="0 0 24 24" width="42" height="42" aria-hidden="true">
+          <path d="M12 3l6 6h-4v7h-4V9H6l6-6zm-7 15h14v2H5v-2z" fill="currentColor" />
+        </svg>
+        <p id="dz-text">Dépose ta photo ici</p>
+        <p id="dz-hint">glisse-dépose, clique ou colle (Ctrl+V)</p>
+      </div>
+      <input id="file-input" type="file" accept="image/*" multiple hidden />
+      <div id="progress-wrap" hidden aria-hidden="true">
+        <div id="progress-bar"></div>
+      </div>
+      <p id="status" aria-live="polite"></p>
+      <section id="list-section" hidden>
+        <h2 id="list-title">Photos reçues</h2>
+        <div id="grid"></div>
+      </section>
+    </main>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

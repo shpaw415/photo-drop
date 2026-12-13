@@ -1,0 +1,159 @@
+/* Follow the dashboard theme (it defaults to the OS setting): light default
+   plus prefers-color-scheme overrides — never ship your own theme toggle.
+   Every color goes through a variable; a raw hex outside :root is a bug. */
+:root {
+  --bg: #eef0f4;
+  --surface: #ffffff;
+  --text: #171a20;
+  --muted: #5b6472;
+  --border: #d8dde6;
+  --accent: #2563eb;
+  --danger: #b42318;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1014;
+    --surface: #171b21;
+    --text: #f3f4f6;
+    --muted: #9aa4b2;
+    --border: #2a2f38;
+    --accent: #4a6cf7;
+    --danger: #f97066;
+  }
+}
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text);
+}
+/* The sandboxed frame can override the default rendering of [hidden]. */
+[hidden] {
+  display: none !important;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+}
+h1 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+h2 {
+  font-size: 15px;
+  margin: 24px 0 10px;
+}
+#dropzone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 44px 24px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--muted);
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+#dropzone svg {
+  display: block;
+  margin: 0 auto 10px;
+}
+#dropzone.drag {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#dz-text {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+}
+#dz-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#file-input {
+  display: none;
+}
+#progress-wrap {
+  height: 6px;
+  background: var(--border);
+  border-radius: 999px;
+  margin-top: 16px;
+  overflow: hidden;
+}
+#progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+#status {
+  min-height: 20px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+#status.ok {
+  color: var(--accent);
+}
+#status.err {
+  color: var(--danger);
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.card img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  display: block;
+  background: var(--bg);
+}
+.card .meta {
+  padding: 8px 10px 4px;
+  font-size: 12px;
+}
+.card .name {
+  color: var(--text);
+  word-break: break-all;
+}
+.muted {
+  color: var(--muted);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+button,
+.btn {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--accent);
+}
+button.danger {
+  color: var(--danger);
+}
+button.danger:hover {
+  border-color: var(--danger);
+}
