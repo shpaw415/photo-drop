@@ -26,8 +26,10 @@ l'onglet **Photo Drop** du tableau de bord open-bot.
 - Taille max par photo : réglage `max_mb` (défaut 25 Mo, plage 1–200).
 - 30 envois par heure au total, partagés entre tous les invités du lien.
 - **Quota total de la boîte** : réglage `max_total_mb` (défaut 500 Mo) — au-delà,
-  les photos **les plus anciennes sont supprimées automatiquement** lors de
-  l'envoi suivant ; le disque ne peut pas se remplir par le lien public.
+  les nouveaux envois sont **refusés** (message « boîte pleine ») jusqu'à ce
+  que le propriétaire supprime des photos ; le disque ne peut pas se remplir
+  par le lien public, et personne ne peut forcer la suppression des photos
+  existantes.
 - La galerie affiche au plus les 500 photos les plus récentes.
 
 ## Confidentialité et stockage
@@ -35,9 +37,9 @@ l'onglet **Photo Drop** du tableau de bord open-bot.
 - Les photos sont stockées **localement et en clair** dans
   `~/.open-bot/pages-data/photo-drop/inbox/` ; aucun appel externe, aucun
   service tiers, aucune clé API.
-- Au-delà du quota `max_total_mb`, les photos les plus anciennes sont
-  purgées automatiquement à l'envoi suivant — supprime de la galerie ce qui
-  doit être conservé longtemps.
+- Au-delà du quota `max_total_mb`, les nouveaux envois sont refusés jusqu'à
+  ce que le propriétaire fasse de la place dans la galerie — aucune photo
+  n'est supprimée automatiquement.
 - Traite le lien public comme un secret : quiconque le connaît peut déposer
   des images dans la boîte (dans les limites ci-dessus).
 

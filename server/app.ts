@@ -32,6 +32,7 @@ const T =
         errTooLarge: (mb: number) => `Fichier trop gros (max ${mb} Mo).`,
         errTooLargeGeneric: "Fichier trop gros.",
         errType: "Ce fichier n'est pas une image acceptée (png, jpg, gif, webp, bmp, heic, avif).",
+        errInboxFull: "La boîte est pleine — demande au propriétaire de libérer de la place.",
         errContent: "Le contenu du fichier ne ressemble pas à une image.",
         errRate: "Trop d'envois d'un coup — réessaie dans une heure.",
         errNetwork: "Envoi impossible — vérifie la connexion.",
@@ -61,6 +62,7 @@ const T =
         errTooLarge: (mb: number) => `File too large (max ${mb} MB).`,
         errTooLargeGeneric: "File too large.",
         errType: "This file is not an accepted image (png, jpg, gif, webp, bmp, heic, avif).",
+        errInboxFull: "The inbox is full — ask the owner to free some space.",
         errContent: "The file content does not look like an image.",
         errRate: "Too many uploads at once — try again in an hour.",
         errNetwork: "Upload failed — check your connection.",
@@ -128,6 +130,7 @@ function drain() {
 }
 
 function errorText(status: number, data: ApiError): string {
+  if (data.error === "inbox_full") return T.errInboxFull
   if (data.error === "too_large") return data.maxMb ? T.errTooLarge(data.maxMb) : T.errTooLargeGeneric
   if (data.error === "bad_type") return T.errType
   if (data.error === "bad_content") return T.errContent

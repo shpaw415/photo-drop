@@ -44,7 +44,9 @@ function maxMb(): number {
 }
 
 // Cumulative inbox quota: the public endpoint must not be able to fill the
-// desktop disk. When the total exceeds the cap, the oldest photos are pruned.
+// desktop disk — and must never be able to force the deletion of existing
+// photos. When the total is at the cap, new uploads are refused (inbox_full)
+// until the owner deletes photos from the gallery; nothing is auto-pruned.
 function maxTotalMb(): number {
   const env = Number(process.env.OPEN_BOT_DROP_MAX_TOTAL_MB ?? NaN)
   let v = env
@@ -61,35 +63,23 @@ function maxTotalMb(): number {
   return Math.max(1, Math.min(Math.round(v), 10000))
 }
 
-function pruneInbox(capBytes: number): void {
+function inboxTotalBytes(): number {
   let names: string[]
   try {
     names = readdirSync(dataDir)
   } catch {
-    return
+    return 0
   }
-  const entries = names
-    .map((name) => {
-      try {
-        const st = statSync(join(dataDir, name))
-        return st.isFile() ? { name, size: st.size, m: st.mtimeMs } : null
-      } catch {
-        return null
-      }
-    })
-    .filter((e): e is { name: string; size: number; m: number } => e !== null)
-  let total = entries.reduce((s, e) => s + e.size, 0)
-  if (total <= capBytes) return
-  entries.sort((a, b) => a.m - b.m) // oldest first
-  for (const e of entries) {
-    if (total <= capBytes) break
+  let total = 0
+  for (const name of names) {
     try {
-      unlinkSync(join(dataDir, e.name))
-      total -= e.size
+      const st = statSync(join(dataDir, name))
+      if (st.isFile()) total += st.size
     } catch {
       /* raced with a concurrent delete: skip */
     }
   }
+  return total
 }
 
 // Image families accepted, checked by extension AND magic bytes: trust no
@@ -184,9 +174,11 @@ async function handleUpload(req: Request): Promise<Response> {
   if (!family) return json({ error: "bad_type" }, 415)
   const head = new Uint8Array(await entry.slice(0, 16).arrayBuffer())
   if (sniffImage(head) !== family) return json({ error: "bad_content" }, 415)
+  if (inboxTotalBytes() + entry.size > maxTotalMb() * 1024 * 1024) {
+    return json({ error: "inbox_full" }, 413)
+  }
   const name = uniqueName(entry.name)
   await Bun.write(join(dataDir, name), entry)
-  pruneInbox(maxTotalMb() * 1024 * 1024)
   return json({ ok: true, name, size: entry.size })
 }
 

@@ -2,7 +2,7 @@
 // fresh temp data dirs, never touching the real inbox or the dashboard.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { spawn, type ChildProcess } from "node:child_process"
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -175,7 +175,7 @@ describe("photo-drop server", () => {
     }
   })
 
-  test("prunes the oldest photos when the total inbox quota is exceeded", async () => {
+  test("refuses uploads with inbox_full once the total quota is reached", async () => {
     const dir = mkdtempSync(join(tmpdir(), "photo-drop-quota-"))
     const child = spawn("bun", [serverPath], {
       env: {
@@ -191,16 +191,24 @@ describe("photo-drop server", () => {
     })
     try {
       await waitHealthy(4796)
-      // Seed an old oversized file directly in the inbox and backdate it.
-      const old = join(dir, "1700000000000-aaaa-old-photo.png")
-      writeFileSync(old, Buffer.alloc(1200 * 1024, 7))
-      utimesSync(old, 1600000000000 / 1000, 1600000000000 / 1000)
+      // Seed the inbox above the 1 MB quota with an existing photo.
+      const oldName = "1700000000000-aaaa-old-photo.png"
+      writeFileSync(join(dir, oldName), Buffer.alloc(1200 * 1024, 7))
       const url = `http://127.0.0.1:4796/api/upload`
       const res = await fetch(url, { method: "POST", headers: pageHeaders, body: uploadForm() })
-      expect(res.status).toBe(200)
-      const names = readdirSync(dir)
-      expect(names.some((n) => n.includes("old-photo"))).toBe(false)
-      expect(names.length).toBe(1)
+      expect(res.status).toBe(413)
+      const data = (await res.json()) as { error: string }
+      expect(data.error).toBe("inbox_full")
+      // Nothing was auto-deleted: the existing photo is still there.
+      expect(readdirSync(dir)).toContain(oldName)
+      // Owner deletion frees space and unblocks the endpoint.
+      const del = await fetch(`http://127.0.0.1:4796/api/file?name=${encodeURIComponent(oldName)}`, {
+        method: "DELETE",
+        headers: ownerHeaders,
+      })
+      expect(del.status).toBe(200)
+      const res2 = await fetch(url, { method: "POST", headers: pageHeaders, body: uploadForm() })
+      expect(res2.status).toBe(200)
     } finally {
       child.kill()
       safeRemove(dir)
