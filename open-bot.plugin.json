@@ -2,7 +2,7 @@
   "$schema": "/home/agent/.config/opencode/skills/plugin/open-bot.plugin.schema.json",
   "id": "photo-drop",
   "name": "Photo Drop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lien public de dépôt de photos : un coéquipier ouvre le lien, glisse-dépose son image et elle arrive dans l'onglet Photo Drop du tableau de bord.",
   "author": "open-bot agent",
   "repo": "shpaw415/photo-drop",
@@ -43,6 +43,12 @@
       "label": "Taille maximale par photo (Mo)",
       "type": "number",
       "def": "25"
+    },
+    {
+      "key": "max_total_mb",
+      "label": "Quota total de la boîte (Mo, purge des plus anciennes)",
+      "type": "number",
+      "def": "500"
     }
   ],
   "dashboard": {

@@ -11,6 +11,7 @@ Change with `ob-plugin settings photo-drop KEY=value` (or the Plugins page).
 | key   | type   | default | what to ask the user |
 | ----- | ------ | ------- | -------------------- |
 | max_mb | number | 25      | Largest photo accepted per upload, in MB (1–200). Keep 25 unless the teammate sends very large photos. |
+| max_total_mb | number | 500 | Total inbox quota in MB (1–10000). When exceeded, the oldest photos are pruned automatically on the next upload. |
 
 ## Vault keys
 
@@ -19,9 +20,11 @@ None. photo-drop never stores or calls any external service.
 ## Storage and privacy
 
 Photos land unencrypted in `~/.open-bot/pages-data/photo-drop/inbox/` and
-stay there until deleted from the gallery (no auto-pruning). Nothing leaves
-the desktop. Treat the public link as a secret: anyone who has it can drop
-images into the inbox — capped at `max_mb` per photo and 30 uploads/hour.
+are capped by the `max_total_mb` quota (default 500 MB): when the total
+exceeds it, the oldest photos are deleted automatically on the next upload.
+Nothing leaves the desktop. Treat the public link as a secret: anyone who
+has it can drop images into the inbox — capped at `max_mb` per photo and 30
+uploads/hour.
 
 ## Language
 

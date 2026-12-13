@@ -43,6 +43,55 @@ function maxMb(): number {
   return Math.max(1, Math.min(Math.round(v), 200))
 }
 
+// Cumulative inbox quota: the public endpoint must not be able to fill the
+// desktop disk. When the total exceeds the cap, the oldest photos are pruned.
+function maxTotalMb(): number {
+  const env = Number(process.env.OPEN_BOT_DROP_MAX_TOTAL_MB ?? NaN)
+  let v = env
+  if (!Number.isFinite(v) || v <= 0) {
+    try {
+      const raw = readFileSync(join(homedir(), ".config", "open-bot", "plugin-photo-drop.json"), "utf8")
+      const cfg = JSON.parse(raw) as { settings?: Record<string, unknown>; max_total_mb?: unknown }
+      v = Number((cfg.settings?.max_total_mb ?? cfg.max_total_mb) ?? 500)
+    } catch {
+      v = 500
+    }
+  }
+  if (!Number.isFinite(v) || v <= 0) v = 500
+  return Math.max(1, Math.min(Math.round(v), 10000))
+}
+
+function pruneInbox(capBytes: number): void {
+  let names: string[]
+  try {
+    names = readdirSync(dataDir)
+  } catch {
+    return
+  }
+  const entries = names
+    .map((name) => {
+      try {
+        const st = statSync(join(dataDir, name))
+        return st.isFile() ? { name, size: st.size, m: st.mtimeMs } : null
+      } catch {
+        return null
+      }
+    })
+    .filter((e): e is { name: string; size: number; m: number } => e !== null)
+  let total = entries.reduce((s, e) => s + e.size, 0)
+  if (total <= capBytes) return
+  entries.sort((a, b) => a.m - b.m) // oldest first
+  for (const e of entries) {
+    if (total <= capBytes) break
+    try {
+      unlinkSync(join(dataDir, e.name))
+      total -= e.size
+    } catch {
+      /* raced with a concurrent delete: skip */
+    }
+  }
+}
+
 // Image families accepted, checked by extension AND magic bytes: trust no
 // headers or filenames from the public endpoint.
 type Family = "png" | "jpeg" | "gif" | "webp" | "bmp" | "heif" | "avif"
@@ -137,6 +186,7 @@ async function handleUpload(req: Request): Promise<Response> {
   if (sniffImage(head) !== family) return json({ error: "bad_content" }, 415)
   const name = uniqueName(entry.name)
   await Bun.write(join(dataDir, name), entry)
+  pruneInbox(maxTotalMb() * 1024 * 1024)
   return json({ ok: true, name, size: entry.size })
 }
 
