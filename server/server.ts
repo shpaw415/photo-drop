@@ -4,6 +4,7 @@
 // overrides used by the isolated test harness: OPEN_BOT_PAGE_DATA_DIR and
 // OPEN_BOT_DROP_MAX_MB.
 import { mkdirSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs"
+import { createHash, timingSafeEqual } from "node:crypto"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -12,16 +13,40 @@ const port = Number(process.env.OPEN_BOT_PAGE_PORT ?? 4740)
 // API auth for anything beyond /healthz. The dashboard proxy and public
 // /hooks inject the page token. Plugin previews inject fresh local tokens.
 const expectedToken = process.env.OPEN_BOT_PAGE_TOKEN ?? ""
+const expectedOwner = process.env.OPEN_BOT_PAGE_OWNER_TOKEN ?? ""
+
+// Constant-time secret compares: sha256 both sides so timingSafeEqual gets
+// equal-length digests, and empty/dev-preview placeholders always fail.
+const sha = (s: string) => createHash("sha256").update(s).digest()
+const sameSecret = (provided: string | null, expected: string): boolean => {
+  if (expected === "" || expected === "dev-preview" || !provided) return false
+  try {
+    return timingSafeEqual(sha(provided), sha(expected))
+  } catch {
+    return false
+  }
+}
 const authorized = (req: Request) =>
-  expectedToken !== "" && expectedToken !== "dev-preview" &&
-  req.headers.get("x-open-bot-page-token") === expectedToken
+  sameSecret(req.headers.get("x-open-bot-page-token"), expectedToken)
 
 // Owner-only routes (list / download / delete): only the dashboard proxies
 // inject x-open-bot-owner-token; the public /hooks surface never does.
-const expectedOwner = process.env.OPEN_BOT_PAGE_OWNER_TOKEN ?? ""
 const ownerAuthorized = (req: Request) =>
-  expectedOwner !== "" && expectedOwner !== "dev-preview" &&
-  req.headers.get("x-open-bot-owner-token") === expectedOwner
+  sameSecret(req.headers.get("x-open-bot-owner-token"), expectedOwner)
+
+// Optional shared upload password (config secret; empty = open link).
+function uploadPassword(): string {
+  const env = process.env.OPEN_BOT_DROP_PASSWORD ?? ""
+  if (env !== "") return env
+  try {
+    const raw = readFileSync(join(homedir(), ".config", "open-bot", "plugin-photo-drop.json"), "utf8")
+    const cfg = JSON.parse(raw) as { settings?: Record<string, unknown>; upload_password?: unknown }
+    const v = cfg.settings?.upload_password ?? cfg.upload_password
+    return typeof v === "string" ? v : ""
+  } catch {
+    return ""
+  }
+}
 
 const dataDir = process.env.OPEN_BOT_PAGE_DATA_DIR
   ?? join(homedir(), ".open-bot", "pages-data", "photo-drop", "inbox")
@@ -137,15 +162,18 @@ function queryName(req: Request): string | null {
 }
 
 // Sliding hourly cap so the public endpoint is not an unlimited write hole.
+// Only accepted uploads consume a slot: wrong-password or invalid attempts
+// cannot exhaust the budget for other guests.
 const RATE_LIMIT = 30
 const RATE_WINDOW_MS = 60 * 60 * 1000
 const uploadTimes: number[] = []
-function rateLimited(): boolean {
+function rateFull(): boolean {
   const now = Date.now()
   while (uploadTimes.length > 0 && now - uploadTimes[0] > RATE_WINDOW_MS) uploadTimes.shift()
-  if (uploadTimes.length >= RATE_LIMIT) return true
-  uploadTimes.push(now)
-  return false
+  return uploadTimes.length >= RATE_LIMIT
+}
+function rateRecord(): void {
+  uploadTimes.push(Date.now())
 }
 
 const json = (data: unknown, status = 200) => Response.json(data, { status })
@@ -161,7 +189,13 @@ async function handleUpload(req: Request): Promise<Response> {
   const declared = Number(req.headers.get("content-length") ?? "")
   if (!Number.isFinite(declared) || declared <= 0) return json({ error: "bad_request" }, 400)
   if (declared > cap) return json({ error: "too_large", maxMb: capMb }, 413)
-  if (rateLimited()) return json({ error: "rate_limited" }, 429)
+  // Optional shared password, checked before the rate budget: wrong-guess
+  // spam cannot exhaust the hourly slots for other guests.
+  const expectedPassword = uploadPassword()
+  if (expectedPassword !== "" && !sameSecret(req.headers.get("x-drop-password"), expectedPassword)) {
+    return json({ error: "password_required" }, 401)
+  }
+  if (rateFull()) return json({ error: "rate_limited" }, 429)
   let form: FormData
   try {
     form = await req.formData()
@@ -181,6 +215,7 @@ async function handleUpload(req: Request): Promise<Response> {
     return json({ error: "inbox_full" }, 413)
   }
   const name = uniqueName(entry.name)
+  rateRecord()
   await Bun.write(join(dataDir, name), entry)
   return json({ ok: true, name, size: entry.size })
 }
@@ -319,6 +354,9 @@ const server = Bun.serve({
     if (!authorized(req)) return json({ error: "unauthorized" }, 401)
     const path = url.pathname
     if (path === "/api/upload" && req.method === "POST") return handleUpload(req)
+    if (path === "/api/status" && req.method === "GET") {
+      return json({ ok: true, passwordRequired: uploadPassword() !== "" })
+    }
     if (path === "/api/mentions" && req.method === "GET") return listMentions()
     if (path === "/api/list" && req.method === "GET") return requireOwner(req, listFiles)
     if (path === "/api/file" && req.method === "GET") return requireOwner(req, serveFile)

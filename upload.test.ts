@@ -9,6 +9,7 @@ import { join } from "node:path"
 const PORT = 4793
 const RATE_PORT = 4794
 const DEFAULT_PORT = 4795
+const PASS_PORT = 4797
 const TOKEN = "test-page-token"
 const OWNER = "test-owner-token"
 
@@ -173,6 +174,42 @@ describe("photo-drop server", () => {
       headers: ownerHeaders,
     })
     expect(del.status).toBe(200)
+  })
+
+  test("status reports an open link when no password is configured", async () => {
+    const res = await fetch(`${base}/api/status`, { headers: pageHeaders })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { passwordRequired: boolean }).passwordRequired).toBe(false)
+  })
+
+  test("optional upload password gates the public endpoint", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "photo-drop-pass-"))
+    const child = spawnInstance(PASS_PORT, dir, { OPEN_BOT_DROP_PASSWORD: "mot-de-passe-test" })
+    try {
+      await waitHealthy(PASS_PORT)
+      const url = `http://127.0.0.1:${PASS_PORT}/api/upload`
+      const no = await fetch(url, { method: "POST", headers: pageHeaders, body: uploadForm() })
+      expect(no.status).toBe(401)
+      expect(((await no.json()) as { error: string }).error).toBe("password_required")
+      const wrong = await fetch(url, {
+        method: "POST",
+        headers: { ...pageHeaders, "x-drop-password": "nope" },
+        body: uploadForm(),
+      })
+      expect(wrong.status).toBe(401)
+      const good = await fetch(url, {
+        method: "POST",
+        headers: { ...pageHeaders, "x-drop-password": "mot-de-passe-test" },
+        body: uploadForm(),
+      })
+      expect(good.status).toBe(200)
+      const st = await fetch(`http://127.0.0.1:${PASS_PORT}/api/status`, { headers: pageHeaders })
+      expect(st.status).toBe(200)
+      expect(((await st.json()) as { passwordRequired: boolean }).passwordRequired).toBe(true)
+    } finally {
+      child.kill()
+      safeRemove(dir)
+    }
   })
 
   test("rate-limits uploads to 30 per hour", async () => {

@@ -23,6 +23,8 @@ const T =
         hint: "glisse-dépose, clique ou colle (Ctrl+V)",
         sending: "Envoi en cours…",
         sent: "Photo reçue, merci !",
+        passLabel: "Mot de passe (si demandé)",
+        errPassword: "Mot de passe requis ou incorrect.",
         batchAll: (n: number) => `${n} photos reçues, merci !`,
         batchPartial: (ok: number, fail: number, names: string) =>
           `${ok}/${ok + fail} envoyées — échec : ${names}`,
@@ -53,6 +55,8 @@ const T =
         hint: "drag & drop, click or paste (Ctrl+V)",
         sending: "Uploading…",
         sent: "Photo received, thanks!",
+        passLabel: "Password (if required)",
+        errPassword: "Password required or incorrect.",
         batchAll: (n: number) => `${n} photos received, thanks!`,
         batchPartial: (ok: number, fail: number, names: string) =>
           `${ok}/${ok + fail} uploaded — failed: ${names}`,
@@ -88,6 +92,8 @@ const progressBar = $("progress-bar")
 const listSection = $("list-section")
 const listTitle = $("list-title")
 const grid = $("grid")
+const passRow = $("pass-row")
+const passInput = $("pass-input") as HTMLInputElement | null
 const docTitle = document.querySelector("title")
 
 if (docTitle) docTitle.textContent = T.title
@@ -105,6 +111,7 @@ let lastSignature = ""
 let batchTotal = 0
 let batchOk = 0
 const batchFail: string[] = []
+let passwordRequired = false
 
 function enqueue(files: FileList | File[] | null) {
   if (!files) return
@@ -131,6 +138,7 @@ function drain() {
 
 function errorText(status: number, data: ApiError): string {
   if (data.error === "inbox_full") return T.errInboxFull
+  if (data.error === "password_required") return T.errPassword
   if (data.error === "too_large") return data.maxMb ? T.errTooLarge(data.maxMb) : T.errTooLargeGeneric
   if (data.error === "bad_type") return T.errType
   if (data.error === "bad_content") return T.errContent
@@ -186,6 +194,9 @@ function uploadOne(file: File) {
   form.append("file", file)
   const xhr = new XMLHttpRequest()
   xhr.open("POST", "api/upload")
+  if (passwordRequired && passInput && passInput.value !== "") {
+    xhr.setRequestHeader("x-drop-password", passInput.value)
+  }
   xhr.upload.onprogress = (e) => {
     if (e.lengthComputable && progressBar) {
       progressBar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`
@@ -201,7 +212,14 @@ function uploadOne(file: File) {
     if (progressWrap) progressWrap.hidden = true
     const ok = xhr.status === 200 && data.error === undefined
     if (ok) batchOk++
-    else batchFail.push(file.name)
+    else {
+      batchFail.push(file.name)
+      if (data.error === "password_required" && passRow) {
+        passRow.hidden = false
+        if (passInput) passInput.placeholder = T.passLabel
+        passInput?.focus()
+      }
+    }
     finishBatchItem(ok, ok ? null : errorText(xhr.status, data))
     sending = false
     void loadList()
@@ -392,6 +410,26 @@ async function loadList() {
 }
 
 void loadList()
+
+// Ask whether the owner set an upload password so guests see the field up
+// front instead of discovering it on a failed upload.
+async function probeStatus() {
+  let res: Response
+  try {
+    res = await fetch("api/status")
+  } catch {
+    return
+  }
+  if (res.status !== 200) return
+  const data = (await res.json()) as { passwordRequired?: boolean }
+  passwordRequired = data.passwordRequired === true
+  if (passwordRequired && passRow) {
+    passRow.hidden = false
+    if (passInput) passInput.placeholder = T.passLabel
+  }
+}
+
+void probeStatus()
 setInterval(() => {
   // Poll regardless of owner until the first successful list resolves the
   // view; afterwards this keeps the owner gallery fresh (guest polls 401).

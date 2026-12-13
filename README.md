@@ -17,6 +17,9 @@ l'onglet **Photo Drop** du tableau de bord open-bot.
   bmp, heic, heif, avif) **et** octets magiques vérifiés : un fichier qui ne
   ressemble pas à une image est refusé ; les noms sont nettoyés et préfixés
   d'un horodatage (pas d'écrasement, pas de traversée de répertoire).
+- **Mot de passe optionnel** — réglage `upload_password` (secret) : quand il
+  est défini, les invités doivent le saisir sur la page pour envoyer ; vide,
+  le lien reste libre.
 - **Mentions `@image-drop/<nom>`** — dans le composer du chat, taper
   `@image-drop/` liste les photos reçues (taille, date) ; la mention résout
   vers le fichier de l'inbox et l'agent l'affiche dans la conversation.

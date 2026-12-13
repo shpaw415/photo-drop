@@ -12,6 +12,7 @@ Change with `ob-plugin settings photo-drop KEY=value` (or the Plugins page).
 | ----- | ------ | ------- | -------------------- |
 | max_mb | number | 25      | Largest photo accepted per upload, in MB (1–200). Keep 25 unless the teammate sends very large photos. |
 | max_total_mb | number | 500 | Total inbox quota in MB (1–10000). Uploads are refused (inbox full) while the total is at the cap; only owner deletion frees space. Nothing is auto-deleted. |
+| upload_password | secret | (empty) | Optional password guests must type on the upload page. Empty = the link works without a password. Share it with the link. |
 
 ## Vault keys
 
@@ -38,8 +39,11 @@ no `?lang=`.
 
 ## Walkthrough
 
-1. Nothing is missing by default — `max_mb` defaults to 25 and no vault key
-   exists. Only ask about `max_mb` if uploads of big photos are expected.
+1. Nothing is missing by default — `max_mb` and `max_total_mb` have sensible
+   defaults and no vault key exists. Only ask about `max_mb` if uploads of
+   big photos are expected, and about `upload_password` if the link should
+   not be freely usable: set it (Plugins page → Settings) and share it with
+   the link.
 2. Give the teammate the public link: Config page → Plugins → photo-drop →
    public endpoint (`…/hooks/<userId>/photo-drop/`).
 
